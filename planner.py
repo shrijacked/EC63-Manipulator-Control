@@ -86,10 +86,13 @@ def dh_transform(a: float, alpha: float, d: float) -> np.ndarray:
     return np.array([[1, 0, 0, a], [0, ca, -sa, 0], [0, sa, ca, d], [0, 0, 0, 1]])
 
 
-def link_segments(tool_length: float, tool_radius: float) -> dict[str, list]:
-    """Segments in URDF link frames, which sit one DH transform before the DH frames."""
+def link_segments(tool_length: float, tool_radius: float, flange_parts: list = ()) -> dict[str, list]:
+    """Segments in URDF link frames, which sit one DH transform before the DH frames.
+
+    flange_parts are extra (start, end, radius) capsules in the flange frame, such as a camera.
+    """
     tool = ((0, 0, 0), (0, 0, max(tool_length - tool_radius, 0)), tool_radius)
-    segments = dict(LINK_SEGMENTS, link6=LINK_SEGMENTS["link6"] + [tool])
+    segments = dict(LINK_SEGMENTS, link6=LINK_SEGMENTS["link6"] + [tool, *flange_parts])
     out = {}
     for i, (name, segs) in enumerate(segments.items()):
         T = dh_transform(*DH_ROWS[i])
@@ -168,11 +171,11 @@ def load_boxes(boxes: list[dict]) -> Box:
 
 
 class Planner:
-    def __init__(self, scene_path: Path, extra_boxes: list[dict] = ()):
+    def __init__(self, scene_path: Path, extra_boxes: list[dict] = (), flange_parts: list = ()):
         self.scene = tomllib.loads(Path(scene_path).read_text())
         self.scene["box"] += list(extra_boxes)
         tool = self.scene["tool"]
-        segments = link_segments(tool["length"], tool["radius"])
+        segments = link_segments(tool["length"], tool["radius"], flange_parts)
         self.urdf = build_urdf(segments, tool["length"])
         self.robot = pk.Robot.from_urdf(self.urdf, default_joint_cfg=HOME)
         self.robot_coll = RobotCollision.from_sphere_decomposition(segment_spheres(segments), self.urdf, IGNORE_PAIRS)

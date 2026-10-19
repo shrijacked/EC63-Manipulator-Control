@@ -118,6 +118,7 @@ class App:
         self.last_target = None
         self.reload_requested = True
         self.extra_boxes: list[dict] = []
+        self.flange_parts: list = []
         self.last_poll = 0.0
         self.saved = load_positions()
 
@@ -170,7 +171,7 @@ class App:
         return self.sim_q
 
     def load_scene(self) -> None:
-        self.planner = Planner(self.scene_path, self.extra_boxes)
+        self.planner = Planner(self.scene_path, self.extra_boxes, self.flange_parts)
         scene = self.server.scene
         scene.reset()
         # reset() already removed the old path node.
