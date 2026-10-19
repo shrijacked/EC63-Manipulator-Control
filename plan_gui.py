@@ -170,8 +170,11 @@ class App:
             return np.radians(self.stream.latest["machinePos"][:6])
         return self.sim_q
 
+    def build_planner(self) -> Planner:
+        return Planner(self.scene_path, self.extra_boxes, self.flange_parts)
+
     def load_scene(self) -> None:
-        self.planner = Planner(self.scene_path, self.extra_boxes, self.flange_parts)
+        self.planner = self.build_planner()
         scene = self.server.scene
         scene.reset()
         # reset() already removed the old path node.
