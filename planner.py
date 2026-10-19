@@ -20,7 +20,7 @@ from pyroki.collision import Box, RobotCollision
 from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation
 
-from owl_direct import EliteRPC, RpcError
+from owl_direct import ROBOT_MODE, EliteRPC, RpcError
 
 # getDH on this arm, in mm (OWL_Arm_Field_Notes.md section 9).
 D1, SHOULDER_Y, A2, ELBOW_Y, A3, WRIST1_Y, D5, D6 = (
@@ -273,6 +273,11 @@ def trapezoid(v: float, a: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, n
 
 
 def execute(rpc: EliteRPC, times: np.ndarray, q: np.ndarray) -> None:
+    mode = rpc.mode()
+    if mode != 2:
+        raise RpcError(f"pendant is in {ROBOT_MODE.get(mode, mode)} mode: turn the key to REMOTE, then turn the servo on")
+    if not rpc.servo_status():
+        raise RpcError("servo is off: turn it on first")
     current_deg = rpc.joints()[:6]
     if np.abs(np.radians(current_deg) - q[0]).max() > START_TOLERANCE:
         raise RpcError("robot is not at the start of the plan; replan from its current position")

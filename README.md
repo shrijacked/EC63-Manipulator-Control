@@ -5,8 +5,9 @@ and plans collision-free motion with PyRoki.
 ## Safety and Tips
 - The **E-STOP is on the pendant** and not on the table.
 - Setting the pendant into teach or play mode turn's off the servo control mode.
-  Use the gui button or direct command to turn servo on again, **after** putting
-  pendant back to remote mode.
+  The GUI's servo button turns it off and on: turn it off, switch to teach to free-drive,
+  switch back to remote, then turn it on again. A move with the servo off or the key away
+  from remote stops with a message saying which.
 - You can use the teach mode's free move option to move the robot freely to any
   position just by moving it yourself. These positions are updated in the
   control firmware as well and when used with the positions tab allow you to

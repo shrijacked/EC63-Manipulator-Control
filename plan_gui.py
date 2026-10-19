@@ -117,6 +117,8 @@ class App:
         self.servo_enabled = None
         self.last_target = None
         self.reload_requested = True
+        self.extra_boxes: list[dict] = []
+        self.last_poll = 0.0
         self.saved = load_positions()
 
         self.server = viser.ViserServer()
@@ -130,17 +132,18 @@ class App:
         if self.rpc:
             self.servo_button = gui.add_button("Servo: reading...")
             self.servo_button.on_click(lambda _: self.on_servo())
+        self.camera = None
         if camera is not None:
             with gui.add_folder("Camera"):
-                CameraPanel(gui, camera)
+                self.camera = CameraPanel(gui, camera)
 
-        tabs = gui.add_tab_group()
-        with tabs.add_tab("Motion"):
+        self.tabs = gui.add_tab_group()
+        with self.tabs.add_tab("Motion"):
             gui.add_button("Plan").on_click(lambda _: self.on_plan())
             self.show_collision = gui.add_checkbox("Show collision model", False)
             self.show_collision.on_update(lambda _: setattr(self.collision_vis, "show_visual", self.show_collision.value))
             gui.add_button("Reload scene").on_click(lambda _: setattr(self, "reload_requested", True))
-        with tabs.add_tab("Positions"):
+        with self.tabs.add_tab("Positions"):
             gui.add_button("Home").on_click(lambda _: self.go_to("home"))
             self.position_name = gui.add_text("Name", "pick", hint='Saving as "home" changes the home position.')
             gui.add_button("Save arm position").on_click(lambda _: self.save_position(self.current()))
@@ -155,7 +158,7 @@ class App:
             self.loop_forever = gui.add_checkbox("Loop forever", False, hint="Runs until Stop.")
             gui.add_button("Plan sequence").on_click(lambda _: self.on_plan_sequence())
         if self.rpc:
-            with tabs.add_tab("Robot"):
+            with self.tabs.add_tab("Robot"):
                 self.robot_panel = RobotPanel(gui, self.rpc, self.stream, self.report)
 
     def current(self) -> np.ndarray:
@@ -167,7 +170,7 @@ class App:
         return self.sim_q
 
     def load_scene(self) -> None:
-        self.planner = Planner(self.scene_path)
+        self.planner = Planner(self.scene_path, self.extra_boxes)
         scene = self.server.scene
         scene.reset()
         # reset() already removed the old path node.
@@ -207,12 +210,11 @@ class App:
         if enabled == self.servo_enabled:
             return
         self.servo_enabled = enabled
-        self.servo_button.label = "Servo ON" if enabled else "Servo OFF: click to enable"
+        self.servo_button.label = "Servo ON: click to turn off" if enabled else "Servo OFF: click to turn on"
         self.servo_button.color = "green" if enabled else "orange"
 
     def on_servo(self) -> None:
-        if not self.servo_enabled:
-            self.report(self.rpc.servo_on)
+        self.report(self.rpc.servo_off if self.servo_enabled else self.rpc.servo_on)
 
     def solve_goal(self) -> None:
         position, wxyz = np.array(self.target.position), np.array(self.target.wxyz)
@@ -397,31 +399,33 @@ class App:
             self.status.content = f"Robot: {e}"
 
     def run(self) -> None:
-        last_poll = 0.0
         while True:
-            if self.rpc and time.time() - last_poll > POLL_PERIOD:
-                last_poll = time.time()
-                self.update_servo()
-                self.robot_panel.update()
-            if self.reload_requested:
-                self.reload_requested = False
-                self.load_scene()
-                self.last_target = None
-            target = (tuple(self.target.position), tuple(self.target.wxyz))
-            if target != self.last_target:
-                self.last_target = target
-                self.solve_goal()
-            self.robot_vis.update_cfg(self.current())
-            self.show_positions()
-            self.collision_vis.update_cfg(self.current())
-            if self.preview:
-                times, q = self.preview
-                # Loop the planned motion on the goal ghost, like MoveIt's trajectory preview.
-                t = (time.time() - self.plan_start_time) % (times[-1] + 1)
-                self.goal_vis.update_cfg(q[min(np.searchsorted(times, t), len(q) - 1)])
-            else:
-                self.goal_vis.update_cfg(self.goal)
+            self.step()
             time.sleep(0.03)
+
+    def step(self) -> None:
+        if self.rpc and time.time() - self.last_poll > POLL_PERIOD:
+            self.last_poll = time.time()
+            self.update_servo()
+            self.robot_panel.update()
+        if self.reload_requested:
+            self.reload_requested = False
+            self.load_scene()
+            self.last_target = None
+        target = (tuple(self.target.position), tuple(self.target.wxyz))
+        if target != self.last_target:
+            self.last_target = target
+            self.solve_goal()
+        self.robot_vis.update_cfg(self.current())
+        self.show_positions()
+        self.collision_vis.update_cfg(self.current())
+        if self.preview:
+            times, q = self.preview
+            # Loop the planned motion on the goal ghost, like MoveIt's trajectory preview.
+            t = (time.time() - self.plan_start_time) % (times[-1] + 1)
+            self.goal_vis.update_cfg(q[min(np.searchsorted(times, t), len(q) - 1)])
+        else:
+            self.goal_vis.update_cfg(self.goal)
 
 
 def main() -> None:
