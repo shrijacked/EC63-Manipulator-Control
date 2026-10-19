@@ -88,13 +88,17 @@ python plan_gui.py --ip 192.168.1.200
 2. **Motion** tab: drag the target, press **Plan**, check the preview, press **Execute**.
 3. **Positions** tab: save poses by name, go **Home**, and run sequences such as `pick, SUCK, wait(300), place, UNSUCK` for a number of cycles or forever.
 4. **Robot** tab: live data, suction, controller speed, info and raw commands.
+5. **Camera** section: live USB webcam feed. Change **Camera index** if it shows
+   the wrong camera (laptops count their built-in one too), or start with
+   `--camera N`; `--camera -1` turns it off. On macOS the first run asks for camera
+   permission for your terminal app (System Settings > Privacy & Security > Camera).
 
 
 | File | Purpose |
 |---|---|
 | `owl_direct.py` | Controller client and CLI |
 | `planner.py` | Robot model, IK, path planning, execution |
-| `plan_gui.py`, `robot_panel.py` | Browser GUI |
+| `plan_gui.py`, `robot_panel.py`, `camera_panel.py` | Browser GUI |
 | `scene.toml` | Tool size and obstacle boxes |
 | `positions.json` | Saved positions and sequence |
 | `owl_description/` | Arm meshes for display |

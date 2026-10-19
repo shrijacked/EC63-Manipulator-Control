@@ -5,6 +5,7 @@
   python plan_gui.py --ip 192.168.1.200    # live robot (pendant key on REMOTE)
 
 Open http://localhost:8080. "Show collision model" overlays the capsules the planner checks.
+The Camera section shows a USB webcam (--camera N picks it, -1 turns it off).
 """
 import argparse
 import io
@@ -23,6 +24,7 @@ from viser.extras import ViserUrdf
 
 from owl_direct import EliteRPC, RpcError, StateStream
 from planner import ALREADY_THERE, HOME, Planner, PlanError, execute
+from camera_panel import CameraPanel
 from robot_panel import SUCTION_OUTPUT, RobotPanel
 
 GOAL_COLOR = (0.3, 0.8, 0.4, 0.5)
@@ -99,7 +101,7 @@ def format_xyz(p: np.ndarray) -> str:
 
 
 class App:
-    def __init__(self, scene_path: Path, ip: str | None):
+    def __init__(self, scene_path: Path, ip: str | None, camera: int | None):
         self.scene_path = scene_path
         self.rpc = EliteRPC(ip) if ip else None
         self.stream = StateStream(ip) if ip else None
@@ -128,6 +130,9 @@ class App:
         if self.rpc:
             self.servo_button = gui.add_button("Servo: reading...")
             self.servo_button.on_click(lambda _: self.on_servo())
+        if camera is not None:
+            with gui.add_folder("Camera"):
+                CameraPanel(gui, camera)
 
         tabs = gui.add_tab_group()
         with tabs.add_tab("Motion"):
@@ -423,8 +428,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ip", help="controller address; omit to simulate")
     ap.add_argument("--scene", type=Path, default=Path(__file__).with_name("scene.toml"))
+    ap.add_argument("--camera", type=int, default=0, help="webcam index to show; -1 for none")
     a = ap.parse_args()
-    App(a.scene, a.ip).run()
+    App(a.scene, a.ip, a.camera if a.camera >= 0 else None).run()
 
 
 if __name__ == "__main__":
