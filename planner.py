@@ -42,6 +42,8 @@ HOME = np.radians([-183.40, -90.34, -56.21, -120.77, -90.61, -15.51])
 
 WORLD_MARGIN = 0.02
 SELF_MARGIN = 0.01
+# Clearances closer than this count as equal when choosing between paths.
+CLEARANCE_TIE = 0.001
 TRAJ_STEPS = 50
 # Controller servo period; ML trajectories are sampled at this rate.
 ML_PERIOD = 0.008
@@ -166,8 +168,9 @@ def load_boxes(boxes: list[dict]) -> Box:
 
 
 class Planner:
-    def __init__(self, scene_path: Path):
+    def __init__(self, scene_path: Path, extra_boxes: list[dict] = ()):
         self.scene = tomllib.loads(Path(scene_path).read_text())
+        self.scene["box"] += list(extra_boxes)
         tool = self.scene["tool"]
         segments = link_segments(tool["length"], tool["radius"])
         self.urdf = build_urdf(segments, tool["length"])
@@ -202,6 +205,12 @@ class Planner:
         # An end closer than a margin (a pick pose near the table) caps it, or the path would bend away and back.
         world_end, self_end = np.minimum(self.clearances(q_start), self.clearances(q_goal))
         margins = jnp.array([min(WORLD_MARGIN, world_end), min(SELF_MARGIN, self_end)])
+        # The optimizer's path can wiggle, and retime slows the whole move to fit the wiggles,
+        # so the straight joint path wins unless the optimizer's is clearer.
+        straight = retime(np.linspace(q_start, q_goal, TRAJ_STEPS), speed)
+        straight_clearances = np.array(self.clearances(straight[1]))
+        if np.all(straight_clearances >= margins):
+            return straight
         waypoints = np.array(
             _solve_trajopt(self.robot, self.robot_coll, self.world, jnp.asarray(q_start), jnp.asarray(q_goal), margins, TRAJ_STEPS)
         )
@@ -209,6 +218,8 @@ class Planner:
         waypoints[0], waypoints[-1] = q_start, q_goal
         times, q = retime(waypoints, speed)
         clearance = self.clearance(q)
+        if straight_clearances.min() >= max(clearance - CLEARANCE_TIE, 0):
+            return straight
         if clearance < 0:
             raise PlanError(f"no collision-free path found (penetration {-clearance * 1000:.0f} mm)")
         return times, q

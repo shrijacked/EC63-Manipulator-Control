@@ -75,6 +75,12 @@ conda activate arm
 pip install "git+https://github.com/chungmin99/pyroki.git"
 ```
 
+To use this driver from another project (for example a capture tool), install it into the same env:
+
+```bash
+pip install -e path/to/FixRobotArm
+```
+
 Run the GUI (Leave out `--ip` to simulate):
 
 ```bash
