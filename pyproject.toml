@@ -1,4 +1,4 @@
-# Lets other projects import the OWL driver: pip install -e path/to/FixRobotArm
+# Lets other projects import the OWL driver: pip install -e path/to/EC63-Manupulator-Control
 # Dependencies come from environment.yml (pyroki is not on PyPI).
 [build-system]
 requires = ["setuptools>=61"]
